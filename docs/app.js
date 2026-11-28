@@ -126,7 +126,73 @@ function renderReferendum(sec) {
       <td>${((100 * ca) / ct).toFixed(2)}%</td><td class="hide-sm"><span class="mini"><i style="width:${(100 * ca) / ct}%"></i></span></td>
       <td>${x["已完成投票所投票率%"] ? esc(x["已完成投票所投票率%"]) + "%" : "-"}</td></tr>`;
   }).join("");
-  return main + `<div class="sub">各縣市（點縣市名稱可看中選會原始頁面）</div><div class="table-wrap"><table class="list"><thead><tr><th>縣市</th><th>已送/總所</th><th>同意</th><th>不同意</th><th>同意率</th><th class="hide-sm"></th><th>投票率</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  return main + `<div class="sub">各縣市（點縣市名稱可看中選會原始頁面）</div><div class="table-wrap"><table class="list"><thead><tr><th>縣市</th><th>已送/總所</th><th>同意</th><th>不同意</th><th>同意率</th><th class="hide-sm"></th><th>投票率</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    + pieCard("全國同意／不同意票數比例", "公投沒有政黨候選人，所以這一頁的圓餅圖改用全國的同意票與不同意票。票數來源：中選會。",
+      [{label: "同意", value: a, color: "var(--agree)", isVote: true}, {label: "不同意", value: d, color: "var(--disagree)", isVote: true}]);
+}
+
+// 圓餅圖分類：主要政黨各自一塊，其餘小黨合併成「其他政黨」（避免顏色重複）
+const PIE_GROUPS = [
+  ["民主進步黨", "民進黨"], ["中國國民黨", "國民黨"], ["台灣民眾黨", "民眾黨"], ["時代力量", "時代力量"],
+  ["台灣基進", "台灣基進"], ["親民黨", "親民黨"], ["無黨籍", "無黨籍"],
+];
+function pieGroup(party) {
+  const g = PIE_GROUPS.find(([k]) => (party || "").includes(k));
+  return g ? {key: g[1], color: color(g[0])} : {key: "其他政黨", color: "var(--other)"};
+}
+
+function pieSVG(slices, size = 200) {
+  const total = slices.reduce((a, x) => a + x.value, 0);
+  const r = size / 2, ir = r * 0.58, c = r;
+  const pt = (rad, a) => [c + rad * Math.sin(a), c - rad * Math.cos(a)];
+  let a0 = 0;
+  const paths = slices.filter((x) => x.value > 0).map((x) => {
+    const pct = x.value / total;
+    const a1 = a0 + pct * 2 * Math.PI;
+    let d;
+    if (pct >= 0.9999) {
+      d = `M${c} ${c - r}A${r} ${r} 0 1 1 ${c - 0.01} ${c - r}L${c - 0.01} ${c - ir}A${ir} ${ir} 0 1 0 ${c} ${c - ir}Z`;
+    } else {
+      const big = a1 - a0 > Math.PI ? 1 : 0;
+      const [x0, y0] = pt(r, a0), [x1, y1] = pt(r, a1), [x2, y2] = pt(ir, a1), [x3, y3] = pt(ir, a0);
+      d = `M${x0} ${y0}A${r} ${r} 0 ${big} 1 ${x1} ${y1}L${x2} ${y2}A${ir} ${ir} 0 ${big} 0 ${x3} ${y3}Z`;
+    }
+    a0 = a1;
+    return `<path d="${d}" fill="${x.color}" stroke="var(--card)" stroke-width="2" stroke-linejoin="round"><title>${esc(x.label)}：${fmt(x.value)} 票（${(100 * pct).toFixed(2)}%）</title></path>`;
+  }).join("");
+  return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="圓餅圖">${paths}
+    <text x="${c}" y="${c - 4}" text-anchor="middle" class="pie-center-label">總票數</text>
+    <text x="${c}" y="${c + 16}" text-anchor="middle" class="pie-center-value">${fmt(total)}</text></svg>`;
+}
+
+function pieCard(title, note, slices) {
+  const total = slices.reduce((a, x) => a + x.value, 0);
+  if (!total) return `<section class="card pie-card"><h2>${esc(title)}</h2><div class="sub">尚無票數</div></section>`;
+  const legend = slices.map((x) => `<tr><td><i style="background:${x.color}"></i>${esc(x.label)}</td>
+    <td>${fmt(x.value)}</td><td><b>${((100 * x.value) / total).toFixed(2)}%</b></td></tr>`).join("");
+  return `<section class="card pie-card"><h2>${esc(title)}</h2>
+    <div class="pie-body">${pieSVG(slices)}
+      <table class="pie-legend"><thead><tr><th>${esc(slices.length && slices[0].isVote ? "選項" : "政黨")}</th><th>票數</th><th>比例</th></tr></thead><tbody>${legend}</tbody></table></div>
+    <div class="sub">${note}</div></section>`;
+}
+
+function partyPie(sec) {
+  const sums = new Map();
+  for (const it of sec.items) {
+    for (const c of candidates(it)) {
+      const g = pieGroup(c.party);
+      const cur = sums.get(g.key) || {label: g.key, color: g.color, value: 0};
+      cur.value += c.votes;
+      sums.set(g.key, cur);
+    }
+  }
+  const slices = [...sums.values()].filter((x) => x.value > 0)
+    .sort((a, b) => (a.label === "其他政黨") - (b.label === "其他政黨") || b.value - a.value);
+  const scope = {"mayor": "全國 22 縣市長", "yilan-city-mayor": "宜蘭市長", "yilan-council": "宜蘭縣議員 13 個選區",
+    "yilan-city-reps": "宜蘭市民代表 4 個選區", "yilan-city-village": "宜蘭市 38 個里長"}[sec.id] || sec.name;
+  return pieCard(`${scope}：政黨票數比例`,
+    `把這一頁所有候選人目前的得票數，依中選會頁面上的「推薦之政黨」加總；民進黨、國民黨、民眾黨、時代力量、台灣基進、親民黨、無黨籍以外的政黨合併為「其他政黨」。只計已回報的投票所，數字會隨開票變動。票數來源：中選會。`,
+    slices);
 }
 
 function renderSection(sec) {
@@ -140,12 +206,12 @@ function renderSection(sec) {
     : sec.id === "mayor" ? `${it.name}長`
     : it.name;
   const wide = sec.id === "yilan-council" || sec.id === "yilan-city-reps" ? " wide" : "";
-  return `<div class="grid${wide}">${items.map((it) => candCard(it, label(it), sec.id === "mayor" ? it.name : null)).join("")}</div>`;
+  return `<div class="grid${wide}">${items.map((it) => candCard(it, label(it), sec.id === "mayor" ? it.name : null)).join("")}</div>` + partyPie(sec);
 }
 
 function applyFilter() {
   const q = state.filter.trim();
-  document.querySelectorAll("#grid-host .card").forEach((c) => {
+  document.querySelectorAll("#grid-host .card:not(.pie-card)").forEach((c) => {
     c.style.display = !q || (c.dataset.search || "").includes(q) ? "" : "none";
   });
 }

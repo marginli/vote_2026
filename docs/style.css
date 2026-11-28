@@ -90,3 +90,17 @@ table.list td:first-child,table.list th:first-child{white-space:nowrap}
 .incumbent{font-size:13px;margin:2px 0 0}
 .incumbent i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .incumbent small{display:block;color:var(--muted);font-size:12px;margin-left:15px}
+.pie-card{margin-top:14px}
+.pie-body{display:flex;flex-wrap:wrap;align-items:center;gap:16px 28px;margin:10px 0}
+.pie-body svg{flex:none}
+.pie-body path{transition:opacity .15s}
+.pie-body svg:hover path{opacity:.55}
+.pie-body svg path:hover{opacity:1}
+.pie-center-label{font-size:12px;fill:var(--muted)}
+.pie-center-value{font-size:17px;font-weight:700;fill:var(--ink);font-variant-numeric:tabular-nums}
+.pie-legend{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;flex:1;min-width:240px;max-width:460px}
+.pie-legend th,.pie-legend td{padding:5px 8px;border-top:1px solid var(--line);text-align:right}
+.pie-legend th{color:var(--muted);font-weight:600;font-size:12px;border-top:0}
+.pie-legend td:first-child,.pie-legend th:first-child{text-align:left;white-space:nowrap}
+.pie-legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+@media (max-width:600px){.pie-body{justify-content:center}.pie-legend{min-width:0;width:100%}}
