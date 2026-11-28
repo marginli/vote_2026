@@ -1,0 +1,64 @@
+name: 更新開票資料並發布
+
+# 公開版：在 GitHub 的機器上向中選會抓票數，發布到 GitHub Pages。
+# 每輪約 1 分鐘：抓取 → 發布 → 觸發下一輪。全部投票所都回報、或超過截止時間就自動停止。
+# 排程每 5 分鐘一次，當作「接力中斷」時的備援。
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "*/5 * * * *"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 向中選會抓取票數
+        id: scrape
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from datetime import datetime
+          from scraper import Fetcher, write_json, TW
+          d = Fetcher().run()
+          d["mode"] = "public"
+          write_json(d, "docs/data.json")
+          items = [i for s in d["sections"] for i in s["items"]]
+          pending = sum(1 for i in items if i.get("meta", {}).get("total") and i["meta"]["reported"] < i["meta"]["total"])
+          print(f"{d['generated_at']} 抓取完成，錯誤 {d['errors']}，尚未開完 {pending} 項")
+          # 截止：2026-11-29 06:00（台灣時間）之後不再接力
+          late = datetime.now(TW) >= datetime(2026, 11, 29, 6, 0, tzinfo=TW)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"continue={'true' if pending > 0 and not late else 'false'}\n")
+          PY
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+      - name: 觸發下一輪
+        if: steps.scrape.outputs.continue == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 15
+          gh workflow run update.yml --repo "$GITHUB_REPOSITORY" --ref main
