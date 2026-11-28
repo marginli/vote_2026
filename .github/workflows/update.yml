@@ -56,9 +56,17 @@ jobs:
         uses: actions/deploy-pages@v4
 
       - name: 觸發下一輪
-        if: steps.scrape.outputs.continue == 'true'
+        # always()：就算這輪抓取或發布失敗（例如 GitHub 暫時性錯誤），也要接力，不然公開版會停住
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
+          CONTINUE: ${{ steps.scrape.outputs.continue }}
         run: |
+          if [ "$CONTINUE" = "false" ]; then echo "已開完或超過截止時間，不再接力"; exit 0; fi
+          if [ "$(TZ=Asia/Taipei date +%Y%m%d%H)" -ge 2026112906 ]; then echo "超過截止時間，不再接力"; exit 0; fi
           sleep 15
-          gh workflow run update.yml --repo "$GITHUB_REPOSITORY" --ref main
+          for i in 1 2 3; do
+            gh workflow run update.yml --repo "$GITHUB_REPOSITORY" --ref main && exit 0
+            echo "觸發失敗，10 秒後重試"; sleep 10
+          done
+          exit 1
