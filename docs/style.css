@@ -87,3 +87,6 @@ table.list td:first-child,table.list th:first-child{text-align:left}
   .split>div{padding:4px 6px;white-space:normal}
 }
 table.list td:first-child,table.list th:first-child{white-space:nowrap}
+.incumbent{font-size:13px;margin:2px 0 0}
+.incumbent i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.incumbent small{display:block;color:var(--muted);font-size:12px;margin-left:15px}

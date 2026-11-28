@@ -6,6 +6,19 @@ const PARTY = [
   ["無黨籍", "var(--ind)"],
 ];
 const SHORT = {"民主進步黨": "民進黨", "中國國民黨": "國民黨", "台灣民眾黨": "民眾黨", "無黨籍及未經政黨推薦": "無黨籍"};
+// 現任縣市長（2026 選舉前）。不是來自中選會開票網站，來源見頁尾。
+const INCUMBENT = {
+  "臺北市": ["蔣萬安", "中國國民黨"], "新北市": ["侯友宜", "中國國民黨"], "桃園市": ["張善政", "中國國民黨"],
+  "臺中市": ["盧秀燕", "中國國民黨"], "臺南市": ["黃偉哲", "民主進步黨"], "高雄市": ["陳其邁", "民主進步黨"],
+  "宜蘭縣": ["林姿妙", "中國國民黨", "2024/12/31 起停職，由副縣長林茂盛代理"],
+  "新竹縣": ["楊文科", "中國國民黨"],
+  "苗栗縣": ["鍾東錦", "中國國民黨", "2022 年以無黨籍當選，2025/9 恢復國民黨籍"],
+  "彰化縣": ["王惠美", "中國國民黨"], "南投縣": ["許淑華", "中國國民黨"], "雲林縣": ["張麗善", "中國國民黨"],
+  "嘉義縣": ["翁章梁", "民主進步黨"], "屏東縣": ["周春米", "民主進步黨"], "臺東縣": ["饒慶鈴", "中國國民黨"],
+  "花蓮縣": ["徐榛蔚", "中國國民黨"], "澎湖縣": ["陳光復", "民主進步黨"], "基隆市": ["謝國樑", "中國國民黨"],
+  "新竹市": ["高虹安", "無黨籍", "2022 年以民眾黨籍當選，2024/7 退黨"],
+  "嘉義市": ["黃敏惠", "中國國民黨"], "金門縣": ["陳福海", "無黨籍"], "連江縣": ["王忠銘", "中國國民黨"],
+};
 const state = {data: null, tab: location.hash.slice(1) || "mayor", lastOk: null, lastErr: null, prev: new Map(), filter: ""};
 
 const $ = (s) => document.querySelector(s);
@@ -46,7 +59,14 @@ function srcLink(item) {
   return `<a href="${esc(item.url)}" target="_blank" rel="noopener" title="這張卡片的數字出處">中選會原始頁面 ↗</a>`;
 }
 
-function candCard(item, label) {
+function incumbentLine(county) {
+  const inc = INCUMBENT[county];
+  if (!inc) return "";
+  const [name, party, note] = inc;
+  return `<div class="incumbent"><i style="background:${color(party)}"></i>現任：${esc(name)}（${esc(SHORT[party] || party)}）${note ? `<small>${esc(note)}</small>` : ""}</div>`;
+}
+
+function candCard(item, label, county) {
   const cs = candidates(item);
   const seats = (item.meta && item.meta.seats) || 1;
   const done = item.meta && item.meta.total && item.meta.reported === item.meta.total;
@@ -65,6 +85,7 @@ function candCard(item, label) {
   }).join("");
   return `<section class="card" data-search="${esc(label + " " + cs.map((c) => c.name).join(" "))}">
     <div class="card-head"><h2>${esc(label)}</h2>${srcLink(item)}</div>
+    ${county ? incumbentLine(county) : ""}
     ${progress(item)}
     ${item.error ? `<div class="err">讀取中選會失敗（${esc(item.error)}），顯示上次的資料</div>` : ""}
     ${rows || `<div class="sub">尚無資料</div>`}
@@ -119,7 +140,7 @@ function renderSection(sec) {
     : sec.id === "mayor" ? `${it.name}長`
     : it.name;
   const wide = sec.id === "yilan-council" || sec.id === "yilan-city-reps" ? " wide" : "";
-  return `<div class="grid${wide}">${items.map((it) => candCard(it, label(it))).join("")}</div>`;
+  return `<div class="grid${wide}">${items.map((it) => candCard(it, label(it), sec.id === "mayor" ? it.name : null)).join("")}</div>`;
 }
 
 function applyFilter() {
