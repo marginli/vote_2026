@@ -1,5 +1,15 @@
 "use strict";
 const POLL_MS = 5000;
+// 公開版發布時，GitHub Actions 會把 __APP_VERSION__ 換成這次的版本號
+const APP_VERSION = "__APP_VERSION__";
+
+// 網頁開著時如果發布了新版本，自動重新載入一次（每個版本最多一次，避免無限重載）
+function checkVersion(d) {
+  if (!d.app_version || APP_VERSION.startsWith("__") || d.app_version === APP_VERSION) return;
+  const key = "reloaded-for-" + d.app_version;
+  try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, "1"); } catch (e) { /* 無痕模式 */ }
+  location.reload();
+}
 const PARTY = [
   ["民主進步黨", "var(--dpp)"], ["中國國民黨", "var(--kmt)"], ["台灣民眾黨", "var(--tpp)"],
   ["時代力量", "var(--npp)"], ["台灣基進", "var(--tsp)"], ["親民黨", "var(--pfp)"],
@@ -254,6 +264,7 @@ async function poll() {
     const r = await fetch(`data.json?t=${Date.now()}`, {cache: "no-store"});
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const d = await r.json();
+    checkVersion(d);
     if (d.sections && d.sections.length) {
       const isNew = !state.data || d.generated_at !== state.data.generated_at;
       state.data = d;

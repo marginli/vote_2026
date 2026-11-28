@@ -38,6 +38,7 @@ jobs:
           from scraper import Fetcher, write_json, TW
           d = Fetcher().run()
           d["mode"] = "public"
+          d["app_version"] = os.environ["GITHUB_SHA"][:7]
           write_json(d, "docs/data.json")
           items = [i for s in d["sections"] for i in s["items"]]
           pending = sum(1 for i in items if i.get("meta", {}).get("total") and i["meta"]["reported"] < i["meta"]["total"])
@@ -47,6 +48,9 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               f.write(f"continue={'true' if pending > 0 and not late else 'false'}\n")
           PY
+
+      - name: 網頁檔加上版本號（讓手機不會用到快取的舊程式）
+        run: sed -i "s/__APP_VERSION__/${GITHUB_SHA::7}/g" docs/index.html docs/app.js
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
