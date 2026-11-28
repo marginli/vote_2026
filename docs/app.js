@@ -43,10 +43,10 @@ function candidates(item) {
   const h = t.headers || [];
   const col = (re) => h.findIndex((x) => re.test(x));
   const iNo = col(/號次/), iName = col(/姓名/), iSex = col(/性別/), iV = col(/得票數/), iP = col(/得票率/),
-    iParty = col(/政黨/), iWin = col(/當選/);
+    iParty = col(/政黨/), iWin = col(/當選|註記/);
   return t.rows.map((r) => ({
     no: r[iNo], name: r[iName], sex: r[iSex], votes: num(r[iV]), pct: num(r[iP]), party: r[iParty] || "",
-    elected: iWin >= 0 && /當選|\*|★|elected/i.test(r[iWin] || ""),
+    elected: iWin >= 0 && /◎|當選|\*|★|elected/i.test(r[iWin] || ""),
     hasWinCol: iWin >= 0,
   })).sort((a, b) => b.votes - a.votes);
 }
