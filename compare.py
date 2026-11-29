@@ -24,6 +24,20 @@ from scraper import COUNTIES, LOCAL, REF, TW, UA, YILAN, YILAN_CITY, YILAN_CITY_
 YILAN_TOWNS = [("010", "宜蘭市"), ("020", "羅東鎮"), ("030", "蘇澳鎮"), ("040", "頭城鎮"), ("050", "礁溪鄉"),
                ("060", "壯圍鄉"), ("070", "員山鄉"), ("080", "冬山鄉"), ("090", "五結鄉"), ("100", "三星鄉"),
                ("110", "大同鄉"), ("120", "南澳鄉")]
+# 中選會 2022 開票檔用自造字（Unicode 私用區 U+E000–U+F8FF）表示部分罕用字，一般字型顯示不出來。
+# 本分析用到的 2022 候選人中只有這一位受影響；其餘以「□」顯示，若出現在輸出中會印出警告。
+NAME_FIX = {
+    "江\ue018淵": "江聰淵",  # 2022 宜蘭縣長民進黨候選人
+}
+
+
+def clean_name(name):
+    name = NAME_FIX.get(name, name)
+    if any(0xE000 <= ord(ch) <= 0xF8FF for ch in name):
+        name = "".join("□" if 0xE000 <= ord(ch) <= 0xF8FF else ch for ch in name)
+    return name
+
+
 REF2025_THEME = "67e0b4764145bc1edb0eb02f11b383ff"  # 全國性公民投票第21案（2025-08-23，核三）
 DB = "https://db.cec.gov.tw/static/referendums/data/"
 
@@ -64,7 +78,7 @@ class Cec2022:
             for r in self._rows(d, "elcand.csv"):
                 key = tuple(r[:5])
                 self.cand.setdefault(key, []).append({
-                    "no": r[5].strip(), "name": r[6].strip(), "party": party.get(r[7].strip(), r[7].strip()),
+                    "no": r[5].strip(), "name": clean_name(r[6].strip()), "party": party.get(r[7].strip(), r[7].strip()),
                     "incumbent": r[13].strip() == "Y", "elected": r[14].strip() == "*"})
             for r in self._rows(d, "elctks.csv"):
                 if r[5] == "0000":
@@ -325,5 +339,7 @@ if __name__ == "__main__":
     a = ap.parse_args()
     data = build(a.cec2022, a.chiayi)
     write_json(data, a.out)
+    if "□" in json.dumps(data, ensure_ascii=False):
+        print("警告：輸出中有姓名含中選會自造字（顯示為 □），請在 compare.py 的 NAME_FIX 補上正確姓名")
     print(f"寫入 {a.out}：縣市長 {len(data['mayors'])}、宜蘭鄉鎮 {len(data['yilan_towns'])}、"
           f"里 {len(data['yilan_city_villages'])}、兩屆都參選 {len(data['repeats'])} 人")

@@ -77,7 +77,7 @@
     });
     return `<section class="card cmp-sec" id="cmp-yilan-towns"><h2>宜蘭縣長：12 鄉鎮市</h2>
       <div class="tiles">${tile("領先政黨翻轉", `${flipped.length} / 12 鄉鎮市`, flipped.map((x) => x.town).join("、"))}</div>
-      <div class="sub">2022：林姿妙（國民黨）vs 江淵（民進黨）；2026：吳宗憲（國民黨）vs 林國漳（民進黨）。各鄉鎮市的政黨得票率為該黨候選人得票除以全部候選人得票。</div>
+      <div class="sub">2022：林姿妙（國民黨）vs 江聰淵（民進黨）；2026：吳宗憲（國民黨）vs 林國漳（民進黨）。各鄉鎮市的政黨得票率為該黨候選人得票除以全部候選人得票。</div>
       ${table(["鄉鎮市", "民進黨得票率", "增減", "國民黨得票率", "增減", "領先政黨", "投票率"], rows, "wide")}
     </section>`;
   }
