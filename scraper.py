@@ -185,7 +185,7 @@ def parse_page(html):
             meta["women_seats"] = _num(v)
         else:
             meta[k] = v
-    m = re.search(r"資料更新時間[:：]?\s*([0-9/]+\s+[0-9:]+)", " ".join(p.footer.split()))
+    m = re.search(r"資料(?:更新)?時間[:：]?\s*([0-9/]+\s+[0-9:]+)", " ".join(p.footer.split()))
     return {
         "title": " ".join(p.title.split()),
         "meta": meta,

@@ -46,7 +46,9 @@ function candidates(item) {
     iParty = col(/政黨/), iWin = col(/當選|註記/);
   return t.rows.map((r) => ({
     no: r[iNo], name: r[iName], sex: r[iSex], votes: num(r[iV]), pct: num(r[iP]), party: r[iParty] || "",
-    elected: iWin >= 0 && /◎|當選|\*|★|elected/i.test(r[iWin] || ""),
+    // 中選會註記：◎ 當選、● 婦女應當選、- 排擠、? 同票待抽籤、＜ 未達最低當選票數
+    elected: iWin >= 0 && /◎|●|當選|\*|★|elected/i.test(r[iWin] || ""),
+    mark: iWin >= 0 ? (r[iWin] || "").trim() : "",
     hasWinCol: iWin >= 0,
   })).sort((a, b) => b.votes - a.votes);
 }
@@ -85,7 +87,10 @@ function candCard(item, label, county) {
     const key = `${item.id}|${c.no}`;
     const fl = changed(key, c.votes) ? " flash" : "";
     let badge = "";
-    if (c.elected) badge = `<span class="badge win">當選</span>`;
+    if (c.elected) badge = `<span class="badge win">${c.mark === "●" ? "婦女保障當選" : "當選"}</span>`;
+    else if (c.mark === "-") badge = `<span class="badge gray">因婦女保障排擠</span>`;
+    else if (c.mark === "?") badge = `<span class="badge">同票待抽籤</span>`;
+    else if (c.mark === "＜" || c.mark === "<") badge = `<span class="badge gray">未達最低當選票數</span>`;
     else if (!c.hasWinCol && i < seats && c.votes > 0) badge = `<span class="badge">${done ? "得票前" + seats : "暫時領先"}</span>`;
     const cut = seats > 1 && i === seats - 1 && cs.length > seats ? `<div class="cutoff" style="grid-column:1/-1">— 應選 ${seats} 席分界 —</div>` : "";
     return `<div class="cand${i < seats ? " lead" : ""}${fl}">
@@ -230,8 +235,17 @@ function render() {
   const d = state.data;
   if (!d || !d.sections || !d.sections.length) { $("#main").innerHTML = `<div class="empty">資料載入中…</div>`; return; }
   const tabs = $("#tabs");
-  if (!state.tab || !d.sections.some((s) => s.id === state.tab)) state.tab = d.sections[0].id;
-  tabs.innerHTML = d.sections.map((s) => `<button role="tab" aria-selected="${s.id === state.tab}" data-id="${s.id}">${esc(s.name)}</button>`).join("");
+  const tabList = [...d.sections.map((s) => ({id: s.id, name: s.name})), {id: "compare", name: "兩屆交叉分析"}];
+  if (!state.tab || !tabList.some((s) => s.id === state.tab)) state.tab = tabList[0].id;
+  tabs.innerHTML = tabList.map((s) => `<button role="tab" aria-selected="${s.id === state.tab}" data-id="${s.id}">${esc(s.name)}</button>`).join("");
+  if (state.tab === "compare") {
+    // 交叉分析是開完票後的固定資料，不需要每 5 秒重畫
+    if (($("#grid-host") || {}).dataset?.tab !== "compare") {
+      $("#main").innerHTML = `<div id="grid-host" data-tab="compare"></div>`;
+      window.renderCompare($("#grid-host"));
+    }
+    return;
+  }
   const sec = d.sections.find((s) => s.id === state.tab);
   let host = $("#grid-host");
   if (!host || host.dataset.tab !== sec.id) {
